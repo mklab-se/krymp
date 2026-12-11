@@ -16,6 +16,8 @@ pub struct Picture {
 
 impl Picture {
     /// Whether any pixel is at least partly see-through.
+    // Only the HEIC encoder asks, and that exists on macOS alone.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn has_alpha(&self) -> bool {
         self.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 255)
     }

@@ -1,0 +1,7 @@
+# libdeflate (the C library behind oxipng) includes <stdatomic.h> unless the compiler says it has
+# no C atomics. The MSVC that ships with Visual Studio 2026 stopped saying so while still
+# rejecting the header outside C11 mode, so the build fails. Defining the macro ourselves selects
+# libdeflate's plain fallback, which is what every earlier MSVC used.
+[env]
+CFLAGS_x86_64_pc_windows_msvc = "/D__STDC_NO_ATOMICS__"
+CFLAGS_aarch64_pc_windows_msvc = "/D__STDC_NO_ATOMICS__"

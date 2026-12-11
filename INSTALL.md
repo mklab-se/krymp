@@ -26,6 +26,10 @@ similar on Linux, the Visual Studio Build Tools on Windows), because the PNG com
 in C. If you'd rather skip the build tools entirely, use `cargo binstall` or Homebrew: both fetch a
 pre-built binary.
 
+With Visual Studio 2026 on Windows, `cargo install` currently fails inside the C library with
+"C atomics require C11 or later". Until that library catches up, set
+`CFLAGS=/D__STDC_NO_ATOMICS__` before installing, or use a pre-built binary.
+
 HEIC works on macOS only, where krymp uses the system's own encoder and decoder. PNG and JPG work
 everywhere.
 
