@@ -93,6 +93,47 @@ shared global config (`~/.config/ailloy/config.yaml`). To call a model from a co
   binaries with `cargo auditable` and attaches a per-target CycloneDX SBOM (`.cdx.json`) to the
   GitHub Release alongside the archives.
 
+## Development
+
+```sh
+cargo run                    # banner + a "coming soon" note
+cargo fmt --all              # format
+cargo clippy --workspace --all-targets -- -D warnings   # lint (matches CI)
+cargo test --workspace       # test
+```
+
+## Releasing (maintainers)
+
+Releases are driven by the [`/release`](.claude/skills/release/SKILL.md) skill (run it in Claude
+Code with `major`, `minor`, or `patch`). It updates the toolchain and dependencies, runs the CI
+gates, bumps the version, updates the changelog, then commits, pushes, and tags `vX.Y.Z`. Pushing
+the tag triggers `.github/workflows/release.yml`, which:
+
+1. Re-runs the full CI suite
+2. Builds [auditable](https://github.com/rust-secure-code/cargo-auditable) binaries for Linux, macOS
+   (Intel + ARM), and Windows, with a CycloneDX SBOM per target
+3. Creates a GitHub Release with the archives and SBOMs (see
+   [INSTALL.md](INSTALL.md#software-bill-of-materials-sbom) for how to read them)
+4. Publishes `krymp-core` then `krymp` to crates.io
+5. Updates the Homebrew formula in [`mklab-se/homebrew-tap`](https://github.com/mklab-se/homebrew-tap)
+
+### Required secrets
+
+Configure these once on the GitHub repository (these are the same secrets used by the other MKLab tools):
+
+| Secret | Where | Purpose | How to create |
+| --- | --- | --- | --- |
+| `CARGO_REGISTRY_TOKEN` | Environment **`crates-io`** | Publish to crates.io | [crates.io/settings/tokens](https://crates.io/settings/tokens) → new token with publish scope |
+| `HOMEBREW_TAP_TOKEN` | Repository secret | Push the formula to the tap | A GitHub PAT with `repo` scope for `mklab-se/homebrew-tap` |
+
+If `HOMEBREW_TAP_TOKEN` is missing, the release still succeeds; the Homebrew step just logs a warning.
+
+## README is for users
+
+`README.md` is written for people who find krymp and want to use it: what it does, how to install
+it, how to use it. Maintainer material (releasing, secrets, architecture, dev commands) belongs in
+this file, not in the README (Kristofer, 2026-12-11).
+
 ## Writing style
 
 - **No em-dashes (U+2014), anywhere:** docs, CHANGELOG, code comments, doc comments, CLI help text,

@@ -11,8 +11,8 @@
 <!-- "What's new" callout: keep it right after the badges and refresh it on every minor/major
      release (version and a one-line summary of the headline changes). Only link CHANGELOG.md. -->
 <p align="center">
-  <strong>krymp 0.0.1</strong> is here: the first release, which reserves the name and ships the
-  CLI plumbing. Image conversion, scaling and shrinking come next.<br>
+  <strong>krymp 0.0.1</strong> is here: the first release, which reserves the name. Image conversion,
+  scaling and shrinking come next.<br>
   <a href="CHANGELOG.md"><strong>What's new</strong></a>
 </p>
 
@@ -21,93 +21,51 @@
 A very small, fast command-line tool that converts images between formats, scales them down and
 makes them smaller on disk. The name is Swedish: "krympa" means to shrink.
 
-> **Status:** 0.0.1 claims the `krymp` name on crates.io and Homebrew. The image features below are
-> planned and not implemented yet.
+> **Status:** early. Version 0.0.1 reserves the name; the image features below are planned and not
+> implemented yet.
 
-## Planned
+## Install
+
+```sh
+brew install mklab-se/tap/krymp
+```
+
+or
+
+```sh
+cargo install krymp
+```
+
+Prebuilt binaries for macOS, Linux and Windows, `cargo binstall` and shell completions are covered
+in [INSTALL.md](INSTALL.md).
+
+## Usage
+
+The image commands are not released yet (see the status note above). Today krymp answers to:
+
+```sh
+krymp                   # banner and version
+krymp --help            # all commands and flags
+krymp completion zsh    # shell completions (bash, zsh, fish, powershell)
+```
+
+krymp checks crates.io for a newer version in the background; set `KRYMP_NO_UPDATE_CHECK` to turn
+that off.
+
+## Coming
 
 - Convert to and from PNG, JPG and HEIF/HEIC
 - Scale down: reduce the resolution of an image
-- Shrink: make the file smaller on disk without changing its resolution, by compressing harder,
-  ideally towards a target such as `--max-size 500k`
+- Shrink: make the file smaller on disk without changing its resolution, ideally towards a target
+  such as `--max-size 500k`
 - Keep the visual appearance as close to the original as possible when scaling or shrinking,
   including transparent backgrounds
-- A small, fast binary
+- Stay a small, fast binary
 
-## Already in place
+## Contributing
 
-- `krymp ai`: AI configuration and status through [Ailloy](https://crates.io/crates/ailloy)
-- `krymp completion <shell>`: static and dynamic shell completions
-- A background update checker against crates.io (set `KRYMP_NO_UPDATE_CHECK` to turn it off)
-- CI, auditable release binaries with SBOMs, and publishing to crates.io and Homebrew
-
-## Build & run
-
-```sh
-cargo run                    # banner + a "coming soon" note
-cargo run -- --help          # show the CLI help
-cargo run -- version         # banner + version
-cargo run -- ai              # AI status (via Ailloy)
-cargo run -- completion zsh  # generate a zsh completion script
-cargo test --workspace       # run the unit tests
-```
-
-### Install
-
-See [INSTALL.md](INSTALL.md) for Homebrew, `cargo install`, `cargo binstall`, and from-source instructions.
-
-## AI integration (Ailloy)
-
-The `ai` subcommand reuses MKLab's shared [Ailloy](https://crates.io/crates/ailloy) configuration
-(`~/.config/ailloy/config.yaml`), so every tool shares the same providers and API keys.
-
-```sh
-krymp ai          # show status
-krymp ai config   # interactively configure a provider/model
-krymp ai test     # send a test message
-krymp ai enable   # / disable: toggle AI for this tool
-```
-
-To call a model from your own commands, use `ailloy::Client`; see `crates/krymp/src/commands/ai.rs`
-for where the integration lives.
-
-## Releasing
-
-Releases are driven by the [`/release`](.claude/skills/release/SKILL.md) skill (run it in Claude
-Code with `major`, `minor`, or `patch`). It updates the toolchain and dependencies, runs the CI
-gates, bumps the version, updates the changelog, then commits, pushes, and tags `vX.Y.Z`. Pushing
-the tag triggers `.github/workflows/release.yml`, which:
-
-1. Re-runs the full CI suite
-2. Builds [auditable](https://github.com/rust-secure-code/cargo-auditable) binaries for Linux, macOS
-   (Intel + ARM), and Windows, with a CycloneDX SBOM per target
-3. Creates a GitHub Release with the archives and SBOMs (see
-   [INSTALL.md](INSTALL.md#software-bill-of-materials-sbom) for how to read them)
-4. Publishes `krymp-core` then `krymp` to crates.io
-5. Updates the Homebrew formula in [`mklab-se/homebrew-tap`](https://github.com/mklab-se/homebrew-tap)
-
-### Required secrets
-
-Configure these once on the GitHub repository (these are the same secrets used by the other MKLab tools):
-
-| Secret | Where | Purpose | How to create |
-| --- | --- | --- | --- |
-| `CARGO_REGISTRY_TOKEN` | Environment **`crates-io`** | Publish to crates.io | [crates.io/settings/tokens](https://crates.io/settings/tokens) → new token with publish scope |
-| `HOMEBREW_TAP_TOKEN` | Repository secret | Push the formula to the tap | A GitHub PAT with `repo` scope for `mklab-se/homebrew-tap` |
-
-If `HOMEBREW_TAP_TOKEN` is missing, the release still succeeds; the Homebrew step just logs a warning.
-
-## Development
-
-```sh
-cargo fmt --all              # format
-cargo clippy --workspace --all-targets -- -D warnings   # lint (matches CI)
-cargo test --workspace       # test
-```
-
-The CLI lives in `crates/krymp` and reusable logic in `crates/krymp-core`. To add a
-command: declare it in `cli.rs` (`Commands` enum), add a module under `commands/`, and wire the
-dispatch arm in `Cli::run`. See [CLAUDE.md](CLAUDE.md) for the architecture in more detail.
+Issues and pull requests are welcome at [mklab-se/krymp](https://github.com/mklab-se/krymp/issues).
+To build from source, see [INSTALL.md](INSTALL.md#from-source).
 
 ## License
 
