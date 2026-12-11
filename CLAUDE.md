@@ -52,8 +52,16 @@ A two-crate Cargo workspace:
     made smaller.
   - `codec.rs`: decode and encode per format. PNG/JPG decode through the `image` crate (EXIF
     orientation applied, ICC profile kept); JPG encode through `jpeg-encoder` (progressive,
-    optimised Huffman tables, 4:2:0 below quality 90); PNG encode and lossless recompression
-    through `oxipng`.
+    optimised Huffman tables, 4:2:0 below quality 90). PNG writing goes through one of two
+    backends with the same three functions (`png_backend`): `oxipng` everywhere except Windows
+    MSVC, and `png_pure.rs` there.
+  - `png_pure.rs`: pure-Rust PNG writer on the `png` crate (layout reduction, bit packing, three
+    filters tried in parallel). Its output is 7 to 14 percent larger than oxipng's. It exists
+    because oxipng needs libdeflate (C), and libdeflate-sys 1.27 does not compile with the MSVC in
+    Visual Studio 2026 (`cargo install krymp` failed on Kristofer's Windows machine, 2026-12-11).
+    Once a libdeflate release fixes that and oxipng picks it up, Windows can go back to oxipng and
+    this file can go. Until then, the `pure-png` feature of krymp-core selects this writer on any
+    platform: run `cargo test --workspace --features krymp-core/pure-png` when touching PNG code.
   - `heic.rs`: HEIC through macOS ImageIO, by hand-written FFI (no binding crates). Other
     platforms return `Error::HeicUnsupported`. Every `unsafe` block carries a `SAFETY` comment.
   - `quant.rs`: RGBA palette quantizer (median cut, k-means, Floyd-Steinberg dithering) written
@@ -90,7 +98,9 @@ Tests describe behaviour: `crates/krymp-core/tests/` for the pipeline and the sm
 - The release profile is tuned for a small, fast binary: `opt-level = 3`, fat LTO, one codegen
   unit, `panic = "abort"`, stripped. Check the size of `target/release/krymp` after adding a
   dependency.
-- Building from source needs a C compiler on every platform (oxipng's deflate library is C).
+- Building from source needs a C compiler on macOS and Linux (oxipng's deflate library is C)
+  and none on Windows. `cargo install krymp` must work on a stock machine on every platform:
+  do not add a dependency that breaks that.
 - CI gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace` (the tests run on Linux, macOS and Windows). CI runs the latest stable toolchain, so run the gates on an up-to-date
   local toolchain (new clippy lints otherwise surface only in CI).

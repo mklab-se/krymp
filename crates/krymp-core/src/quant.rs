@@ -63,7 +63,7 @@ pub fn quantize(
 
 /// The palette of an image that needs no reduction, or `None` if it has more
 /// than `max_colors` distinct colours.
-fn exact_palette(rgba: &[u8], max_colors: usize) -> Option<(Vec<[u8; 4]>, Vec<u8>)> {
+pub(crate) fn exact_palette(rgba: &[u8], max_colors: usize) -> Option<(Vec<[u8; 4]>, Vec<u8>)> {
     let mut seen: FastMap<u32, u8> = FastMap::default();
     let mut palette = Vec::new();
     let mut indices = Vec::with_capacity(rgba.len() / 4);

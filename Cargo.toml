@@ -31,6 +31,8 @@ colored = "3.1"
 # Images. PNG and JPG are pure Rust; HEIC goes through the operating system (ImageIO on macOS),
 # so it costs no binary size. Keep this list short: binary size is a core goal of krymp.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# Already in the build through `image`; used directly for the pure-Rust PNG writer.
+png = "0.18"
 jpeg-encoder = "0.7"
 # only_u8x4: krymp resizes RGBA only, so the other pixel layouts are dead weight.
 fast_image_resize = { version = "6.2", features = ["only_u8x4"] }

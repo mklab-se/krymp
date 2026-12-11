@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `cargo install krymp` failed on Windows with Visual Studio 2026 ("C atomics require C11 or
+  later"), because the C library behind the PNG compressor does not compile there. On Windows
+  krymp now writes PNG with a pure-Rust compressor and needs no C compiler at all. PNG files come
+  out 7 to 14 percent larger than on macOS and Linux, which keep the stronger compressor.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

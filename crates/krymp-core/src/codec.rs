@@ -7,9 +7,6 @@ use image::{DynamicImage, ImageDecoder};
 use crate::picture::Picture;
 use crate::{Error, Format, Result, heic, quant};
 
-/// How hard oxipng works. 2 is its own default: a good trade of time for size.
-const PNG_EFFORT: u8 = 2;
-
 /// Decode image data of a known format into upright RGBA pixels.
 pub fn decode(data: &[u8], format: Format) -> Result<Picture> {
     let err = |e: image::ImageError| Error::Decode(e.to_string());
@@ -92,37 +89,14 @@ pub fn encode_jpg(pic: &Picture, quality: u8, background: [u8; 3]) -> Result<Vec
     Ok(out)
 }
 
-fn png_options() -> oxipng::Options {
-    let mut options = oxipng::Options::from_preset(PNG_EFFORT);
-    // Drop text, timestamps and the like; keep what affects how it looks
-    // (colour profile, gamma, pixel density).
-    options.strip = oxipng::StripChunks::Safe;
-    options
-}
-
-fn png_err(e: oxipng::PngError) -> Error {
-    Error::Encode(e.to_string())
-}
-
-/// Recompress an existing PNG file without touching a single pixel.
+/// Recompress an existing PNG file without changing how it looks.
 pub fn optimize_png(data: &[u8]) -> Result<Vec<u8>> {
-    oxipng::optimize_from_memory(data, &png_options()).map_err(|e| Error::Decode(e.to_string()))
+    png_backend::optimize(data)
 }
 
 /// Encode as a lossless PNG, using the smallest pixel layout that fits.
 pub fn encode_png(pic: &Picture) -> Result<Vec<u8>> {
-    let mut raw = oxipng::RawImage::new(
-        pic.width,
-        pic.height,
-        oxipng::ColorType::RGBA,
-        oxipng::BitDepth::Eight,
-        pic.rgba.clone(),
-    )
-    .map_err(png_err)?;
-    if let Some(icc) = &pic.icc {
-        raw.add_icc_profile(icc);
-    }
-    raw.create_optimized_png(&png_options()).map_err(png_err)
+    png_backend::encode(pic)
 }
 
 /// Encode as a PNG with at most `colors` colours (each with its own alpha).
@@ -133,22 +107,89 @@ pub fn encode_png_palette(pic: &Picture, colors: usize) -> Result<Vec<u8>> {
         pic.height as usize,
         colors.clamp(2, 256),
     );
-    let palette = palette
-        .into_iter()
-        .map(|c| oxipng::RGBA8::new(c[0], c[1], c[2], c[3]))
-        .collect();
-    let mut raw = oxipng::RawImage::new(
+    png_backend::encode_palette(
         pic.width,
         pic.height,
-        oxipng::ColorType::Indexed { palette },
-        oxipng::BitDepth::Eight,
-        indices,
+        &palette,
+        &indices,
+        pic.icc.as_deref(),
     )
-    .map_err(png_err)?;
-    if let Some(icc) = &pic.icc {
-        raw.add_icc_profile(icc);
+}
+
+// Two PNG writers with the same three functions. oxipng compresses 7 to 14
+// percent better, but it needs libdeflate, a C library, and that does not
+// compile with the MSVC in Visual Studio 2026. A failed `cargo install` is
+// worse than a slightly larger PNG, so Windows (MSVC) gets the pure-Rust
+// writer. The `pure-png` feature selects it anywhere, which is how the test
+// suite exercises it on other systems.
+#[cfg(any(feature = "pure-png", all(windows, target_env = "msvc")))]
+use crate::png_pure as png_backend;
+
+#[cfg(not(any(feature = "pure-png", all(windows, target_env = "msvc"))))]
+mod png_backend {
+    use crate::picture::Picture;
+    use crate::{Error, Result};
+
+    /// How hard oxipng works. 2 is its own default: a good trade of time for size.
+    const EFFORT: u8 = 2;
+
+    fn options() -> oxipng::Options {
+        let mut options = oxipng::Options::from_preset(EFFORT);
+        // Drop text, timestamps and the like; keep what affects how it looks
+        // (colour profile, gamma, pixel density).
+        options.strip = oxipng::StripChunks::Safe;
+        options
     }
-    raw.create_optimized_png(&png_options()).map_err(png_err)
+
+    fn err(e: oxipng::PngError) -> Error {
+        Error::Encode(e.to_string())
+    }
+
+    fn finish(mut raw: oxipng::RawImage, icc: Option<&[u8]>) -> Result<Vec<u8>> {
+        if let Some(icc) = icc {
+            raw.add_icc_profile(icc);
+        }
+        raw.create_optimized_png(&options()).map_err(err)
+    }
+
+    /// Nothing is decoded and re-encoded, so not even 16-bit depth is lost.
+    pub fn optimize(data: &[u8]) -> Result<Vec<u8>> {
+        oxipng::optimize_from_memory(data, &options()).map_err(|e| Error::Decode(e.to_string()))
+    }
+
+    pub fn encode(pic: &Picture) -> Result<Vec<u8>> {
+        let raw = oxipng::RawImage::new(
+            pic.width,
+            pic.height,
+            oxipng::ColorType::RGBA,
+            oxipng::BitDepth::Eight,
+            pic.rgba.clone(),
+        )
+        .map_err(err)?;
+        finish(raw, pic.icc.as_deref())
+    }
+
+    pub fn encode_palette(
+        width: u32,
+        height: u32,
+        palette: &[[u8; 4]],
+        indices: &[u8],
+        icc: Option<&[u8]>,
+    ) -> Result<Vec<u8>> {
+        let palette = palette
+            .iter()
+            .map(|c| oxipng::RGBA8::new(c[0], c[1], c[2], c[3]))
+            .collect();
+        let raw = oxipng::RawImage::new(
+            width,
+            height,
+            oxipng::ColorType::Indexed { palette },
+            oxipng::BitDepth::Eight,
+            indices.to_vec(),
+        )
+        .map_err(err)?;
+        finish(raw, icc)
+    }
 }
 
 /// Encode as HEIC.

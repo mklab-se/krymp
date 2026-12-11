@@ -237,29 +237,35 @@ fn jpg_orientation_from_exif_is_applied_to_the_pixels() {
 }
 
 #[test]
-fn the_colour_profile_travels_from_png_to_jpg() {
+fn the_colour_profile_travels_between_jpg_and_png() {
     let icc: Vec<u8> = (0..300u32).map(|i| (i % 251) as u8).collect();
     let img = photo(32, 32);
-    let rgba: Vec<u8> = img.pixels().flat_map(|p| [p[0], p[1], p[2], 255]).collect();
-    let mut raw = oxipng::RawImage::new(
-        32,
-        32,
-        oxipng::ColorType::RGBA,
-        oxipng::BitDepth::Eight,
-        rgba,
-    )
-    .unwrap();
-    raw.add_icc_profile(&icc);
-    let src = raw
-        .create_optimized_png(&oxipng::Options::from_preset(0))
+    let mut jpg = Vec::new();
+    let mut enc = jpeg_encoder::Encoder::new(&mut jpg, 90);
+    enc.add_icc_profile(&icc).unwrap();
+    enc.encode(img.as_raw(), 32, 32, jpeg_encoder::ColorType::Rgb)
         .unwrap();
 
-    let job = Job {
-        to: Some(Format::Jpg),
-        ..Job::default()
-    };
-    let out = process(&src, &job).unwrap();
-    let mut dec = image::codecs::jpeg::JpegDecoder::new(std::io::Cursor::new(&out.bytes)).unwrap();
+    let png = process(
+        &jpg,
+        &Job {
+            to: Some(Format::Png),
+            ..Job::default()
+        },
+    )
+    .unwrap();
+    let mut dec = image::codecs::png::PngDecoder::new(std::io::Cursor::new(&png.bytes)).unwrap();
+    assert_eq!(dec.icc_profile().unwrap(), Some(icc.clone()));
+
+    let back = process(
+        &png.bytes,
+        &Job {
+            to: Some(Format::Jpg),
+            ..Job::default()
+        },
+    )
+    .unwrap();
+    let mut dec = image::codecs::jpeg::JpegDecoder::new(std::io::Cursor::new(&back.bytes)).unwrap();
     assert_eq!(dec.icc_profile().unwrap(), Some(icc));
 }
 

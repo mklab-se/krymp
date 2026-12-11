@@ -21,14 +21,10 @@ Upgrade with `brew upgrade krymp`.
 cargo install krymp
 ```
 
-Building from source needs a C compiler (Xcode Command Line Tools on macOS, `build-essential` or
-similar on Linux, the Visual Studio Build Tools on Windows), because the PNG compressor is written
-in C. If you'd rather skip the build tools entirely, use `cargo binstall` or Homebrew: both fetch a
-pre-built binary.
-
-With Visual Studio 2026 on Windows, `cargo install` currently fails inside the C library with
-"C atomics require C11 or later". Until that library catches up, set
-`CFLAGS=/D__STDC_NO_ATOMICS__` before installing, or use a pre-built binary.
+On macOS and Linux, building from source needs a C compiler (Xcode Command Line Tools,
+`build-essential` or similar), because the PNG compressor used there is written in C. On Windows
+krymp is pure Rust and needs nothing beyond the Rust toolchain. If you'd rather not build at all,
+use `cargo binstall` or Homebrew: both fetch a pre-built binary.
 
 HEIC works on macOS only, where krymp uses the system's own encoder and decoder. PNG and JPG work
 everywhere.

@@ -15,6 +15,12 @@ mod format;
 mod heic;
 mod picture;
 mod pipeline;
+// Compiled everywhere so its tests run everywhere; used where the cfg in `codec` says.
+#[cfg_attr(
+    not(any(feature = "pure-png", all(windows, target_env = "msvc"))),
+    allow(dead_code)
+)]
+mod png_pure;
 pub mod quant;
 mod scale;
 mod units;

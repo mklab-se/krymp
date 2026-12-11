@@ -141,7 +141,7 @@ krymp changes the size of a picture, not its looks:
 
 | Format | Read | Write | Notes |
 | --- | --- | --- | --- |
-| PNG | yes | yes | Lossless by default. With a size target or `--quality` below 100 it uses a palette of up to 256 colours, each with its own transparency |
+| PNG | yes | yes | Lossless by default. With a size target or `--quality` below 100 it uses a palette of up to 256 colours, each with its own transparency. PNG files come out a little larger on Windows, where krymp uses a different compressor |
 | JPG | yes | yes | Progressive, optimised |
 | HEIC / HEIF | macOS | macOS | Uses the encoder and decoder built into macOS. On Linux and Windows krymp says HEIC is unavailable |
 

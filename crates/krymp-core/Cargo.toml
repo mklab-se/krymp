@@ -11,6 +11,14 @@ description = "The image pipeline behind krymp: decode, scale, encode and shrink
 [dependencies]
 thiserror.workspace = true
 image.workspace = true
+png.workspace = true
 jpeg-encoder.workspace = true
 fast_image_resize.workspace = true
+
+# oxipng needs a C compiler (libdeflate). See the note on `png_backend` in src/codec.rs.
+[target.'cfg(not(all(windows, target_env = "msvc")))'.dependencies]
 oxipng.workspace = true
+
+[features]
+# Use the pure-Rust PNG writer on every platform. Meant for testing it away from Windows.
+pure-png = []
