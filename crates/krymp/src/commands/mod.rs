@@ -1,7 +1,7 @@
 //! CLI command implementations.
 //!
-//! One module per command. Add a `pub mod <name>;` here and a matching arm in
-//! [`crate::cli::Cli::run`] when you introduce a new command.
+//! `convert` is what krymp does when it is given files; the other modules are
+//! the named subcommands.
 
-pub mod ai;
 pub mod completion;
+pub mod convert;

@@ -11,18 +11,21 @@
 <!-- "What's new" callout: keep it right after the badges and refresh it on every minor/major
      release (version and a one-line summary of the headline changes). Only link CHANGELOG.md. -->
 <p align="center">
-  <strong>krymp 0.0.1</strong> is here: the first release, which reserves the name. Image conversion,
-  scaling and shrinking come next.<br>
+  <strong>krymp 0.1</strong> is here: convert between PNG, JPG and HEIC, scale images down, and
+  shrink them to a size you choose, in a 1.7 MB binary.<br>
   <a href="CHANGELOG.md"><strong>What's new</strong></a>
 </p>
 
 # krymp
 
-A very small, fast command-line tool that converts images between formats, scales them down and
-makes them smaller on disk. The name is Swedish: "krympa" means to shrink.
+A very small, fast command-line tool that converts images between PNG, JPG and HEIC, scales them
+down, and makes them smaller on disk. The name is Swedish: "krympa" means to shrink.
 
-> **Status:** early. Version 0.0.1 reserves the name; the image features below are planned and not
-> implemented yet.
+```sh
+krymp photo.heic --to jpg          # convert
+krymp photo.jpg --scale 50%        # lower the resolution
+krymp photo.jpg --max-size 500k    # smaller file, same resolution
+```
 
 ## Install
 
@@ -41,26 +44,106 @@ in [INSTALL.md](INSTALL.md).
 
 ## Usage
 
-The image commands are not released yet (see the status note above). Today krymp answers to:
+Give krymp one or more images and say what you want. Your originals are never changed unless you
+ask for it with `--in-place`.
+
+### Convert
 
 ```sh
-krymp                   # banner and version
-krymp --help            # all commands and flags
-krymp completion zsh    # shell completions (bash, zsh, fish, powershell)
+krymp photo.heic --to jpg        # writes photo.jpg next to the original
+krymp scan.png --to heic         # writes scan.heic
+krymp photo.heic -o cover.png    # the output name decides the format
 ```
 
-krymp checks crates.io for a newer version in the background; set `KRYMP_NO_UPDATE_CHECK` to turn
-that off.
+### Scale down
 
-## Coming
+```sh
+krymp photo.jpg --scale 50%          # half the width and half the height
+krymp photo.jpg --scale 1600         # longest side becomes 1600 pixels
+krymp photo.jpg --scale 1920x1080    # fit inside 1920x1080, keeping the shape
+krymp photo.jpg --scale 1920x        # 1920 wide
+krymp photo.jpg --scale x1080        # 1080 high
+```
 
-- Convert to and from PNG, JPG and HEIF/HEIC
-- Scale down: reduce the resolution of an image
-- Shrink: make the file smaller on disk without changing its resolution, ideally towards a target
-  such as `--max-size 500k`
-- Keep the visual appearance as close to the original as possible when scaling or shrinking,
-  including transparent backgrounds
-- Stay a small, fast binary
+krymp only scales down. A scale that would enlarge the image leaves it at its size.
+
+### Shrink the file, keep the resolution
+
+```sh
+krymp photo.jpg                     # smaller with sensible defaults
+krymp photo.jpg --max-size 500k     # the best quality that fits in 500 kB
+krymp photo.jpg --quality 60        # pick the quality yourself (1 to 100)
+krymp screenshot.png                # PNG: lossless, not one pixel changes
+krymp screenshot.png -m 200k        # PNG: fewer colours, only as far as needed
+```
+
+With `--max-size`, krymp searches for the highest quality that fits. If the target cannot be met
+without visibly damaging the picture, it stops, tells you the smallest size it could reach, and
+suggests a `--scale` that will get you there. If a file cannot be made smaller at all, krymp says
+so and leaves it alone.
+
+### Combine, and work on many files
+
+```sh
+krymp *.heic --to jpg --scale 1600 --max-size 400k -o web/
+krymp shots/*.png --in-place
+```
+
+Several files are processed at the same time, one per CPU core.
+
+### Where the result goes
+
+| You run | krymp writes |
+| --- | --- |
+| `krymp a.heic --to jpg` | `a.jpg` next to the original |
+| `krymp a.jpg` (same format) | `a-krymp.jpg` next to the original |
+| `krymp a.jpg -o b.jpg` | `b.jpg` |
+| `krymp a.jpg b.jpg -o out/` | `out/a.jpg` and `out/b.jpg` |
+| `krymp a.jpg --in-place` | `a.jpg`, replacing the original |
+
+An existing file is not overwritten unless you add `--force`.
+
+### All options
+
+| Option | What it does |
+| --- | --- |
+| `-t`, `--to <FORMAT>` | Convert to `png`, `jpg` or `heic` |
+| `-s`, `--scale <SCALE>` | Scale down: `50%`, `1600`, `1920x1080`, `1920x`, `x1080` |
+| `-m`, `--max-size <SIZE>` | Largest allowed file, such as `500k` or `1.5MB` |
+| `-q`, `--quality <1-100>` | Quality. Default: 80 for JPG and HEIC, lossless for PNG |
+| `-o`, `--output <PATH>` | Output file, or folder when there are several inputs |
+| `--in-place` | Replace the originals |
+| `-f`, `--force` | Overwrite existing output files |
+| `--background <COLOUR>` | Colour behind transparent areas in a JPG: `white` (default), `black`, `#1a2b3c` |
+| `--quiet` | Print nothing but errors |
+| `--no-color` | No colours in the output |
+
+`krymp --help` shows the same with examples, and `krymp completion <shell>` prints a completion
+script for bash, zsh, fish or PowerShell.
+
+## It should still look the same
+
+krymp changes the size of a picture, not its looks:
+
+- **Transparency is kept.** A PNG with a transparent background stays transparent when it is scaled
+  or shrunk, also as HEIC. Edges do not pick up dark fringes. JPG cannot be transparent, so there
+  the see-through areas are laid over white, or the colour you give with `--background`.
+- **Photos stay upright.** Phones store photos sideways with a note saying how to turn them. krymp
+  turns the pixels, so the result looks right everywhere.
+- **Colours stay true.** Colour profiles are carried over between PNG and JPG. HEIC photos in wide
+  colour (Display P3) are converted to standard sRGB.
+- **Resolution is only reduced when you ask.** Shrinking with `--max-size` or `--quality` never
+  changes the pixel dimensions.
+- **Other metadata is dropped.** Camera data, GPS position and the like are not copied to the
+  result. That makes files smaller and safer to share.
+
+## Formats
+
+| Format | Read | Write | Notes |
+| --- | --- | --- | --- |
+| PNG | yes | yes | Lossless by default. With a size target or `--quality` below 100 it uses a palette of up to 256 colours, each with its own transparency |
+| JPG | yes | yes | Progressive, optimised |
+| HEIC / HEIF | macOS | macOS | Uses the encoder and decoder built into macOS. On Linux and Windows krymp says HEIC is unavailable |
 
 ## Contributing
 

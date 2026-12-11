@@ -21,22 +21,6 @@ krymp-core = { version = "0.0.1", path = "crates/krymp-core" }
 clap = { version = "4.6", features = ["derive", "env", "wrap_help"] }
 clap_complete = { version = "4.6", features = ["unstable-dynamic"] }
 
-# Serialization
-serde = { version = "1.0", features = ["derive"] }
-serde_json = { version = "1.0", features = ["preserve_order"] }
-# serde_norway: maintained drop-in fork of the deprecated serde_yaml, chosen fleet-wide 2026-10-07.
-serde_norway = "0.9"
-
-# Async
-tokio = { version = "1.54", features = ["full"] }
-
-# HTTP
-# rustls-tls-native-roots was renamed rustls in reqwest 0.13; it now validates against the
-# live OS trust store (rustls-platform-verifier) with aws-lc-rs as the crypto provider, which
-# needs NASM + CMake to build on Windows (see the release workflow's "Install NASM" step and
-# INSTALL.md). Ailloy is on the same 0.13 line, so the TLS stack stays shared.
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
-
 # Error handling
 anyhow = "1.0"
 thiserror = "2.0"
@@ -44,16 +28,22 @@ thiserror = "2.0"
 # Terminal
 colored = "3.1"
 
-# Logging
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Images. PNG and JPG are pure Rust; HEIC goes through the operating system (ImageIO on macOS),
+# so it costs no binary size. Keep this list short: binary size is a core goal of krymp.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+jpeg-encoder = "0.7"
+# only_u8x4: krymp resizes RGBA only, so the other pixel layouts are dead weight.
+fast_image_resize = { version = "6.2", features = ["only_u8x4"] }
+oxipng = { version = "10.2", default-features = false, features = ["parallel"] }
 
-# Versioning & time
-semver = "1.0"
-chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+# Testing
+tempfile = "3.27"
 
-# Directories
-dirs = "7.0"
-
-# AI
-ailloy = { version = "4.0", default-features = false, features = ["config-tui"] }
+# krymp is meant to be small and fast: optimise for speed, then let LTO and stripping
+# take out everything unused.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

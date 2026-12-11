@@ -6,15 +6,20 @@ Guidance for Claude Code (and other agents) working in this repository.
 
 `krymp` (Swedish "krympa", to shrink) is a very small, fast CLI that converts images between PNG,
 JPG and HEIF/HEIC, scales them down in resolution, and reduces their size on disk by recompressing.
-**Status:** 0.0.1 only reserves the name on crates.io and Homebrew. It ships the scaffold's
-plumbing (`ai`, `completion`, `version`, update checker); no image code exists yet. Binary size and
-speed are core goals, so weigh every new dependency against them.
+Binary size and speed are core goals (the release binary is about 1.7 MB), so weigh every new
+dependency against them.
 
 **Design requirement (from Kristofer, 2026-12-11):** when krymp changes size on disk and/or
 resolution, the result must keep the visual appearance of the original as far as possible. That
 includes transparent backgrounds: an alpha channel must survive scaling and shrinking, and a
 conversion to a format without alpha (JPG) must be handled deliberately, never by silently
 turning transparency black.
+
+**Differences from the rusty-tmpl scaffold, on purpose:** no Ailloy `ai` command, no update
+checker, no tokio/reqwest/serde/tracing, no config file. They would have multiplied the binary
+size for a tool that needs none of them. Do not port them back in from the template unless a
+feature really needs them. `-q` is `--quality` here (not `--quiet`, which has no short form), and
+there is no `-v`.
 
 ## Template lineage
 
@@ -40,50 +45,54 @@ back to the GitHub URL if the sibling directory isn't present.
 
 A two-crate Cargo workspace:
 
+- `crates/krymp-core/`: the image pipeline, no clap. Bytes in, bytes out; it never touches files.
+  - `pipeline.rs`: `process(input, &Job) -> Outcome`, the one entry point. Decides between the
+    lossless PNG fast path, the quality search for a size target (`fit_quality`, a binary search)
+    and the PNG palette ladder, and returns the input untouched (`unchanged`) when it cannot be
+    made smaller.
+  - `codec.rs`: decode and encode per format. PNG/JPG decode through the `image` crate (EXIF
+    orientation applied, ICC profile kept); JPG encode through `jpeg-encoder` (progressive,
+    optimised Huffman tables, 4:2:0 below quality 90); PNG encode and lossless recompression
+    through `oxipng`.
+  - `heic.rs`: HEIC through macOS ImageIO, by hand-written FFI (no binding crates). Other
+    platforms return `Error::HeicUnsupported`. Every `unsafe` block carries a `SAFETY` comment.
+  - `quant.rs`: RGBA palette quantizer (median cut, k-means, Floyd-Steinberg dithering) written
+    for krymp because the good MIT-licensed crates have no alpha support and `imagequant` is GPL.
+  - `picture.rs`: `Picture`, the decoded image (8-bit RGBA, straight alpha, optional ICC), with
+    alpha-aware Lanczos resizing through `fast_image_resize`.
+  - `scale.rs`, `units.rs`, `format.rs`, `error.rs`: `--scale` parsing and maths, file sizes,
+    format detection, the error enum (its messages are shown to users as they are).
 - `crates/krymp/`: the CLI binary.
-  - `main.rs`: `#[tokio::main]`; sets up logging, dynamic-completion env, the `--no-color` override,
-    and spawns the background update check, then calls `Cli::run`.
-  - `cli.rs`: clap-derive `Cli`, `Commands`, `AiCommands`, `Shell`; `Cli::run` dispatches. The no-subcommand
-    (`None`) arm prints the banner and a "coming soon" note until the image commands land.
-    `--help`/`-h` still work via clap.
-  - `commands/`: one module per command (`ai`, `completion`). Add new commands here.
-  - `banner.rs`: ASCII block-letter banner + version line.
-  - `update.rs`: polls crates.io, caches the result for 24h in `paths::cache_dir()`, notifies on a
-    newer version.
-- `crates/krymp-core/`: framework-agnostic library (no clap/tokio). The image pipeline will live here.
-  - `config.rs`: YAML `Config` in `paths::config_dir()`, a reusable starting point (unused so far).
-  - `paths.rs`: where the tool keeps files. Linux and macOS share the XDG layout, same as Ailloy:
-    `$XDG_CONFIG_HOME/<tool>` or `~/.config/<tool>`, `$XDG_CACHE_HOME/<tool>` or
-    `~/.cache/<tool>`. Windows uses its native `%APPDATA%` / `%LOCALAPPDATA%`. Every MKLab tool
-    follows this; never call `dirs::config_dir()`/`dirs::cache_dir()` directly (on macOS those
-    are `~/Library/...`).
-  - `error.rs`: `thiserror` `Error` enum + `Result` alias.
+  - `main.rs`: parses arguments, handles dynamic completions and `--no-color`, calls `Cli::run`.
+  - `cli.rs`: clap-derive `Cli` (files and options at the top level, plus the `completion` and
+    `version` subcommands). Without arguments it prints the help.
+  - `commands/convert.rs`: reads each file, calls `krymp_core::process`, decides the output path,
+    writes atomically, prints one line per file. Files run in parallel on scoped threads.
+  - `commands/completion.rs`, `banner.rs`: shell completions and the block-letter banner.
 
-## Adding a command
+Tests describe behaviour: `crates/krymp-core/tests/` for the pipeline and the small parts,
+`crates/krymp/tests/cli.rs` runs the real binary on generated images. HEIC tests are
+`#[cfg(target_os = "macos")]`. Write the test first.
 
-1. Add a variant to `Commands` in `cli.rs` (with a doc comment; it becomes the help text).
-2. Add a `pub mod <name>;` in `commands/mod.rs` and implement `pub async fn run(...) -> anyhow::Result<()>`.
-3. Add the dispatch arm in `Cli::run`.
+## Adding an option or a format
 
-## AI integration
-
-`commands/ai.rs` wraps [Ailloy](https://crates.io/crates/ailloy) via its `config_tui` helpers and the
-shared global config (`~/.config/ailloy/config.yaml`). To call a model from a command, use
-`ailloy::Client`. The capability list is the `CAPABILITIES` const in `ai.rs` (`["chat"]`).
+- A new option: add the field to `Cli` in `cli.rs`, carry it into `Job` in `convert.rs` if the
+  pipeline needs it, and add it to the options table in `README.md`.
+- A new format: a variant in `Format` (extension, magic bytes), decode/encode in `codec.rs`, an
+  arm in `pipeline.rs`, and a row in the README's format table.
 
 ## Conventions
 
-- Edition 2024, MSRV 1.88 (`[workspace.package]`; set by Ailloy, 1.88 since 2.x and still in 3.0).
+- Edition 2024, MSRV 1.88 (`[workspace.package]`, inherited from the template).
 - All deps are declared in the root `[workspace.dependencies]` and inherited with `.workspace = true`.
-  Current majors: clap 4.6, tokio 1.54, colored 3, dirs 7, thiserror 2, ailloy 4.0, reqwest 0.13.
-  YAML is `serde_norway` 0.9, the maintained drop-in fork of the deprecated `serde_yaml`
-  (chosen fleet-wide 2026-10-07).
-- Building from source on Windows needs NASM and CMake on `PATH`, because `aws-lc-rs`
-  (reqwest's TLS crypto backend) compiles optimized assembly routines at build time. macOS and Linux need nothing extra.
-  The release workflow's Windows leg installs NASM via `ilammy/setup-nasm@v1`; CMake and MSVC are
-  already on the `windows-latest` image.
+  Current majors: clap 4.6, colored 3, thiserror 2, image 0.25, jpeg-encoder 0.7,
+  fast_image_resize 6, oxipng 10.
+- The release profile is tuned for a small, fast binary: `opt-level = 3`, fat LTO, one codegen
+  unit, `panic = "abort"`, stripped. Check the size of `target/release/krymp` after adding a
+  dependency.
+- Building from source needs a C compiler on every platform (oxipng's deflate library is C).
 - CI gates: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`. CI runs the latest stable toolchain, so run the gates on an up-to-date
+  `cargo test --workspace` (the tests run on Linux, macOS and Windows). CI runs the latest stable toolchain, so run the gates on an up-to-date
   local toolchain (new clippy lints otherwise surface only in CI).
 - `README.md` opens with the logo, the badges and then a centred "What's new" callout
   (`<strong>tool X.Y</strong> is here: ...` plus a `What's new` link to `CHANGELOG.md`). Refresh the
@@ -96,7 +105,7 @@ shared global config (`~/.config/ailloy/config.yaml`). To call a model from a co
 ## Development
 
 ```sh
-cargo run                    # banner + a "coming soon" note
+cargo run -- photo.jpg       # shrink a picture
 cargo fmt --all              # format
 cargo clippy --workspace --all-targets -- -D warnings   # lint (matches CI)
 cargo test --workspace       # test
