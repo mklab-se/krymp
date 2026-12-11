@@ -4,15 +4,21 @@ Guidance for Claude Code (and other agents) working in this repository.
 
 ## What this is
 
-`rusty-tmpl` is a **template repository** for MKLab Rust CLI tools. New tools are created from it via
-GitHub's "Use this template", then renamed (see the "Using this template" section of `README.md`).
-Keep it generic: it should compile, run, and pass CI as-is, while carrying no tool-specific logic.
+`krymp` (Swedish "krympa", to shrink) is a very small, fast CLI that converts images between PNG,
+JPG and HEIF/HEIC, scales them down in resolution, and reduces their size on disk by recompressing.
+**Status:** 0.0.1 only reserves the name on crates.io and Homebrew. It ships the scaffold's
+plumbing (`ai`, `completion`, `version`, update checker); no image code exists yet. Binary size and
+speed are core goals, so weigh every new dependency against them.
+
+**Design requirement (from Kristofer, 2026-12-11):** when krymp changes size on disk and/or
+resolution, the result must keep the visual appearance of the original as far as possible. That
+includes transparent backgrounds: an alpha channel must survive scaling and shrinking, and a
+conversion to a format without alpha (JPG) must be handled deliberately, never by silently
+turning transparency black.
 
 ## Template lineage
 
-> **Note for agents working in a repository generated from this template** (i.e. the tool was renamed
-> away from `rusty-tmpl`): the rest of this file describes the original scaffold. The references below
-> intentionally still point at the upstream template, not at this tool.
+> **Note:** this section intentionally still points at the upstream template, not at this tool.
 
 - **Upstream template:** https://github.com/mklab-se/rusty-tmpl
 - **Likely local clone:** `../rusty-tmpl/` (sibling directory under the same parent)
@@ -34,17 +40,17 @@ back to the GitHub URL if the sibling directory isn't present.
 
 A two-crate Cargo workspace:
 
-- `crates/rusty-tmpl/`: the CLI binary.
+- `crates/krymp/`: the CLI binary.
   - `main.rs`: `#[tokio::main]`; sets up logging, dynamic-completion env, the `--no-color` override,
     and spawns the background update check, then calls `Cli::run`.
-  - `cli.rs`: clap-derive `Cli`, `Commands`, `AiCommands`, `Shell`; `Cli::run` dispatches. **The
-    no-subcommand (`None`) arm intentionally prints `Hello world!`** instead of help (per the template
-    brief). `--help`/`-h` still work via clap.
+  - `cli.rs`: clap-derive `Cli`, `Commands`, `AiCommands`, `Shell`; `Cli::run` dispatches. The no-subcommand
+    (`None`) arm prints the banner and a "coming soon" note until the image commands land.
+    `--help`/`-h` still work via clap.
   - `commands/`: one module per command (`ai`, `completion`). Add new commands here.
   - `banner.rs`: ASCII block-letter banner + version line.
   - `update.rs`: polls crates.io, caches the result for 24h in `paths::cache_dir()`, notifies on a
     newer version.
-- `crates/rusty-tmpl-core/`: framework-agnostic library (no clap/tokio).
+- `crates/krymp-core/`: framework-agnostic library (no clap/tokio). The image pipeline will live here.
   - `config.rs`: YAML `Config` in `paths::config_dir()`, a reusable starting point (unused so far).
   - `paths.rs`: where the tool keeps files. Linux and macOS share the XDG layout, same as Ailloy:
     `$XDG_CONFIG_HOME/<tool>` or `~/.config/<tool>`, `$XDG_CACHE_HOME/<tool>` or
@@ -81,7 +87,7 @@ shared global config (`~/.config/ailloy/config.yaml`). To call a model from a co
   local toolchain (new clippy lints otherwise surface only in CI).
 - `README.md` opens with the logo, the badges and then a centred "What's new" callout
   (`<strong>tool X.Y</strong> is here: ...` plus a `What's new` link to `CHANGELOG.md`). Refresh the
-  callout on every minor/major release; generated tools inherit it.
+  callout on every minor/major release.
 - Releases go through the `/release` skill (`.claude/skills/release/`) → tag push → `release.yml`. The
   skill updates the toolchain and dependencies first, then watches the workflow. `release.yml` builds
   binaries with `cargo auditable` and attaches a per-target CycloneDX SBOM (`.cdx.json`) to the
@@ -103,5 +109,5 @@ letting dependencies drift is how technical debt accumulates unnoticed until a s
 a forced breaking upgrade makes it urgent. When a newer major is available and there's no concrete,
 documented reason not to take it (see any `# Stays on ...` comments in `Cargo.toml` for the current
 exceptions and why), take it during the next maintenance round rather than deferring it. This
-applies to every tool scaffolded from this template too; the cross-repo `maintaining-rust-tools`
-skill drives it for the whole fleet (ailloy + cosq + deemer + honk + mdeck + pidge + rigg + skiss + stafett + rusty-tmpl).
+applies to every tool scaffolded from the template; the cross-repo `maintaining-rust-tools`
+skill drives it for the whole fleet (ailloy + cosq + deemer + honk + krymp + mdeck + pidge + rigg + skiss + stafett + rusty-tmpl).

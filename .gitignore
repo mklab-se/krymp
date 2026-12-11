@@ -12,7 +12,7 @@
 Thumbs.db
 
 *.log
-rusty-tmpl.yaml
+krymp.yaml
 coverage/
 
 **/mutants.out*/

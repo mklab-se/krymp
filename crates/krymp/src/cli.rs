@@ -3,14 +3,16 @@
 use anyhow::Result;
 use clap::Parser;
 
-/// A template for building Rust command-line tools.
+/// Convert, scale down and shrink images (PNG, JPG, HEIC).
 #[derive(Parser)]
-#[command(name = "rusty-tmpl")]
+#[command(name = "krymp")]
 #[command(author, version, about)]
-#[command(long_about = "A template for building Rust command-line tools.\n\n\
-    Run without a subcommand to print \"Hello world!\". The reusable plumbing \
-    (AI integration, shell completions, and versioning) is wired up so you can \
-    focus on your tool's own commands.")]
+#[command(
+    long_about = "Convert, scale down and shrink images (PNG, JPG, HEIC).\n\n\
+    krymp (Swedish \"krympa\", to shrink) converts between image formats, reduces \
+    resolution, and makes files smaller on disk. This first release reserves the \
+    name; the image commands are coming soon."
+)]
 #[command(propagate_version = true)]
 pub struct Cli {
     /// Increase output verbosity (-v for debug, -vv for trace)
@@ -55,17 +57,17 @@ pub enum AiCommands {
         /// Message to send (default: "Say hello in one sentence.")
         message: Option<String>,
     },
-    /// Enable AI features for rusty-tmpl
+    /// Enable AI features for krymp
     Enable,
-    /// Disable AI features for rusty-tmpl
+    /// Disable AI features for krymp
     Disable,
     /// Interactively configure AI provider and model settings
     Config,
-    /// Show AI status (same as running `rusty-tmpl ai` without a subcommand)
+    /// Show AI status (same as running `krymp ai` without a subcommand)
     Status,
 }
 
-/// Shells supported by `rusty-tmpl completion`.
+/// Shells supported by `krymp completion`.
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Shell {
     Bash,
@@ -87,10 +89,10 @@ impl Cli {
                 crate::banner::print_banner_with_version();
                 Ok(())
             }
-            // No subcommand: the almost-empty default. Replace this with your
-            // tool's behavior, or route to a real command. `--help` still works.
+            // No subcommand: banner and a status note until the image commands land.
             None => {
-                println!("Hello world!");
+                crate::banner::print_banner_with_version();
+                println!(" Image conversion, scaling and shrinking are coming soon.");
                 Ok(())
             }
         }
