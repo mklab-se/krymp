@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
 ### Fixed
 
 - `cargo install krymp` failed on Windows with Visual Studio 2026 ("C atomics require C11 or
@@ -56,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the background update checker (`KRYMP_NO_UPDATE_CHECK` turns it off). Image conversion, scaling
   and shrinking come in a later release.
 
-[Unreleased]: https://github.com/mklab-se/krymp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/mklab-se/krymp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/mklab-se/krymp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mklab-se/krymp/compare/v0.0.1...v0.1.0
 [0.0.1]: https://github.com/mklab-se/krymp/releases/tag/v0.0.1
